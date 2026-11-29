@@ -160,7 +160,7 @@ export const sessions: Record<Session['id'], Session> = {
         title: 'Core',
         note: 'Resist movement rather than create it',
         exercises: [
-          { id: 'b-pallof', name: 'Pallof press', dose: '3 × 10 each side', cue: 'Don’t let the cable twist you.' },
+          { id: 'b-pallof', name: 'Pallof press', dose: '3 × 10 each side', cue: 'Stand side-on to the cable and press straight out. Don’t let it twist you.' },
           { id: 'b-plank', name: 'Plank', dose: '2 × 30–45 s' },
         ],
       },

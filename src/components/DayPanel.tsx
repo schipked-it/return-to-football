@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { easyRun, rehabNote, sessions, shortRun, type Day, type Session } from '../data/program';
+import { useEffect, useId, useState } from 'react';
+import { easyRun, rehabNote, sessions, shortRun, type Day, type Exercise, type Session } from '../data/program';
+import { ExerciseFigure } from '../figures/ExerciseFigure';
+import { figures } from '../figures/library';
 import { formatKm, formatPercent, stepForDate } from '../lib/runRamp';
 
 interface Props {
@@ -109,45 +111,91 @@ function SessionList({ session, date, checkable }: { session: Session; date: Dat
   const [done, toggle] = useDoneList(date);
   return (
     <div className="session">
-      {checkable && <p className="session-hint">Tick exercises off as you go. Ticks are saved on this device for today.</p>}
+      <p className="session-hint">
+        Tap a figure to see the movement. Blue shows the main muscles working.
+        {checkable && ' Tick exercises off as you go; ticks are saved on this device for today.'}
+      </p>
       {session.blocks.map((block) => (
         <section key={block.id} className="block" aria-label={block.title}>
           <h4>
             {block.title} <span>{block.note}</span>
           </h4>
           <ul>
-            {block.exercises.map((exercise) => {
-              const isDone = done.includes(exercise.id);
-              return (
-                <li key={exercise.id} className={isDone ? 'is-done' : undefined}>
-                  <div className="ex-line">
-                    {checkable ? (
-                      <label className="ex-name">
-                        <input type="checkbox" checked={isDone} onChange={() => toggle(exercise.id)} />
-                        <span>{exercise.name}</span>
-                      </label>
-                    ) : (
-                      <span className="ex-name">{exercise.name}</span>
-                    )}
-                    <span className="ex-dose">{exercise.dose}</span>
-                  </div>
-                  {(exercise.cue || exercise.ladder) && (
-                    <p className="ex-cue">
-                      {exercise.cue}
-                      {exercise.ladder && (
-                        <>
-                          {' '}
-                          <a href={`#ladder-${exercise.ladder}`}>Start at step 1 of its ladder.</a>
-                        </>
-                      )}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
+            {block.exercises.map((exercise) => (
+              <ExerciseRow
+                key={exercise.id}
+                exercise={exercise}
+                checkable={checkable}
+                done={done.includes(exercise.id)}
+                onToggle={() => toggle(exercise.id)}
+              />
+            ))}
           </ul>
         </section>
       ))}
     </div>
+  );
+}
+
+interface RowProps {
+  exercise: Exercise;
+  checkable: boolean;
+  done: boolean;
+  onToggle: () => void;
+}
+
+function ExerciseRow({ exercise, checkable, done, onToggle }: RowProps) {
+  const [open, setOpen] = useState(false);
+  const demoId = useId();
+  const figure = figures[exercise.id];
+
+  return (
+    <li className={done ? 'is-done' : undefined}>
+      <div className="ex-row">
+        {figure ? (
+          <button
+            type="button"
+            className="ex-thumb"
+            aria-expanded={open}
+            aria-controls={demoId}
+            aria-label={`${open ? 'Hide' : 'Show'} how to do ${exercise.name}`}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <ExerciseFigure def={figure} />
+          </button>
+        ) : (
+          <span className="ex-thumb ex-thumb-empty" aria-hidden="true" />
+        )}
+        <div className="ex-body">
+          <div className="ex-line">
+            {checkable ? (
+              <label className="ex-name">
+                <input type="checkbox" checked={done} onChange={onToggle} />
+                <span>{exercise.name}</span>
+              </label>
+            ) : (
+              <span className="ex-name">{exercise.name}</span>
+            )}
+            <span className="ex-dose">{exercise.dose}</span>
+          </div>
+          {(exercise.cue || exercise.ladder) && (
+            <p className="ex-cue">
+              {exercise.cue}
+              {exercise.ladder && (
+                <>
+                  {' '}
+                  <a href={`#ladder-${exercise.ladder}`}>Start at step 1 of its ladder.</a>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </div>
+      {figure && open && (
+        <div className="ex-demo" id={demoId}>
+          <ExerciseFigure def={figure} animate />
+        </div>
+      )}
+    </li>
   );
 }
