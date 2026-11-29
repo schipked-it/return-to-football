@@ -3,6 +3,8 @@
 A personal strength and running plan for returning to football after a broken leg, built around a lower back that
 doesn't like heavy loading. React + TypeScript + Vite, deployed on Vercel on every push to `main`.
 
+Live: https://return-to-football.vercel.app
+
 ## What's on the page
 
 - **This week**: the week as magnets on a tactics board. Tap a day to see its session; today's gym exercises can be
