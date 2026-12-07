@@ -10,6 +10,9 @@ Live: https://return-to-football.vercel.app
 - **This week**: the week as magnets on a tactics board. Tap a day to see its session; today's gym exercises can be
   ticked off (saved in `localStorage` for that date). Each exercise has a figure; tap it to watch the movement, with the
   main working muscles in blue.
+- **Progress**: a training log saved to a database. Log each gym session (pre-filled with each lift's next target),
+  see each lift's trend with a dashed projection, and edit or delete past sessions. Today's exercises in **This week**
+  show their next target too.
 - **Session order**: warm-up, legs, upper, core.
 - **Progressions**: a four-step ladder for split squats, hip thrusts, Nordics and Copenhagen planks, plus the rules for
   moving up or dropping back.
@@ -18,13 +21,25 @@ Live: https://return-to-football.vercel.app
 
 ## Changing the plan
 
-Everything lives in two files:
+Everything lives in a few files:
 
 - `src/data/program.ts`: sessions, exercises, doses, cues, the week layout, ladders and copy.
 - `src/figures/library.tsx`: the exercise figures (keyframe poses, equipment, highlighted muscles). The rig in
   `src/figures/rig.ts` handles the maths: angles for free limbs, targets for planted feet and gripping hands.
 - `src/lib/runRamp.ts`: the start distance, target, start date and the 10% cap. The chart, table, day panel and
   calculator all derive from `buildRamp()`.
+
+## Progress log
+
+- Stored as one private JSON document in a Vercel Blob store (`return-to-football-log`, Sydney), read and written by
+  `api/log.ts`. Production, preview and local dev use separate files (`production/log.json`, `preview/log.json`, …).
+- Anyone can read the log; saving needs the passcode, which is chosen on the first save and stored only as a scrypt
+  hash in `<env>/auth.json`. Forgot it? Delete that file from the Blob store in the Vercel dashboard and save again.
+- Saves send the whole document with the last ETag, so two devices can't overwrite each other.
+- `src/data/seedLog.ts` is week 1 (Mon 7 Dec 2026). It shows until the first save, which writes it to the database.
+- `src/data/lifts.ts` sets each lift's rep range and weight jump; `src/lib/progression.ts` turns the last session into
+  the next target (reps to the top of the range, then add a jump; back off a jump if something hurt) and the projection.
+- `npm run dev` has no API, so the log is read-only there; `vercel dev` runs the function too.
 
 ## Scripts
 

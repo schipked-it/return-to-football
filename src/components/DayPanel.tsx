@@ -3,6 +3,9 @@ import { easyRun, rehabNote, sessions, shortRun, type Day, type Exercise, type S
 import { ExerciseFigure } from '../figures/ExerciseFigure';
 import { figures } from '../figures/library';
 import { formatKm, formatPercent, stepForDate } from '../lib/runRamp';
+import { formatLoad, liftFor } from '../data/lifts';
+import { useLog } from '../lib/logContext';
+import { targetFor } from '../lib/progression';
 
 interface Props {
   day: Day;
@@ -39,9 +42,7 @@ function DayBody({ day, date, isToday }: Props) {
     case 'gymB':
       return <SessionList session={sessions.B} date={date} checkable={isToday} />;
     case 'easy':
-      return (
-        <RunTarget figure={easyRun.duration} lines={[`Easy pace, ${easyRun.pace}.`, easyRun.latest]} />
-      );
+      return <RunTarget figure={easyRun.duration} lines={[`Easy pace, ${easyRun.pace}.`, easyRun.latest]} />;
     case 'short':
       return <RunTarget figure={shortRun.duration} lines={[`Short and ${shortRun.pace}.`]} />;
     case 'long':
@@ -80,7 +81,10 @@ function LongRun({ date }: { date: Date }) {
       ? ['The starting point of the build-up.']
       : [`Up ${formatPercent(step.increase)} on last week’s long run, inside the 10% cap.`];
   return (
-    <RunTarget figure={`Up to ${formatKm(step.km)} km`} lines={[...lines, 'Easy, conversational pace the whole way.']} />
+    <RunTarget
+      figure={`Up to ${formatKm(step.km)} km`}
+      lines={[...lines, 'Easy, conversational pace the whole way.']}
+    />
   );
 }
 
@@ -113,7 +117,8 @@ function SessionList({ session, date, checkable }: { session: Session; date: Dat
     <div className="session">
       <p className="session-hint">
         Tap a figure to see the movement. Blue shows the main muscles working.
-        {checkable && ' Tick exercises off as you go; ticks are saved on this device for today.'}
+        {checkable && ' Tick exercises off as you go; ticks are saved on this device for today.'} Targets come from your
+        last logged session. <a href="#log-form">Log this session</a> when you’re done.
       </p>
       {session.blocks.map((block) => (
         <section key={block.id} className="block" aria-label={block.title}>
@@ -148,6 +153,9 @@ function ExerciseRow({ exercise, checkable, done, onToggle }: RowProps) {
   const [open, setOpen] = useState(false);
   const demoId = useId();
   const figure = figures[exercise.id];
+  const { doc } = useLog();
+  const lift = liftFor(exercise.id);
+  const target = targetFor(doc, exercise.id);
 
   return (
     <li className={done ? 'is-done' : undefined}>
@@ -178,6 +186,12 @@ function ExerciseRow({ exercise, checkable, done, onToggle }: RowProps) {
             )}
             <span className="ex-dose">{exercise.dose}</span>
           </div>
+          {target && (
+            <p className={`ex-target trend-${target.kind}`}>
+              Next: {formatLoad(lift, target.kg)} × {target.reps}
+              {lift.perLeg ? ' a leg' : ''}
+            </p>
+          )}
           {(exercise.cue || exercise.ladder) && (
             <p className="ex-cue">
               {exercise.cue}
