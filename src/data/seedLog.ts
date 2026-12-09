@@ -48,8 +48,8 @@ export const seedLog: LogDoc = {
   checkins: [
     {
       date: '2026-12-09',
-      soreness: { quads: 3, glutes: 3, hamstrings: 3 },
-      note: 'Legs still cooked from Monday, sore all around.',
+      soreness: { 'groin-left': 3, 'groin-right': 3, hamstrings: 2 },
+      note: 'Groin worst, then hamstrings. Feels like they’ve never been worked before.',
     },
   ],
 };
