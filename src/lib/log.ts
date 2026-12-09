@@ -15,6 +15,8 @@ export interface LogEntry {
   /** Something hurt during this exercise. Next time backs off a jump. */
   pain?: boolean;
   note?: string;
+  /** Ladder step done (1–4) for exercises with a progression ladder. */
+  step?: number;
 }
 
 export interface LoggedSession {
@@ -59,10 +61,35 @@ export interface CheckIn {
   note?: string;
 }
 
+/** What the AI coach wants next time for one exercise. Empty fields mean "no change". */
+export interface CoachTarget {
+  exerciseId: string;
+  kg?: number;
+  reps?: number;
+  sets?: number;
+  /** Ladder step, 1–4. */
+  step?: number;
+  /** Sit this exercise out next time. */
+  skip?: boolean;
+  why: string;
+}
+
+export interface CoachPlan {
+  createdAt: string;
+  model: string;
+  summary: string;
+  /** Things to raise with a physio or doctor, or to stop for. */
+  flags: string[];
+  targets: CoachTarget[];
+  /** The sessions it had seen. A lift logged in a newer session falls back to the rules. */
+  sessionIds: string[];
+}
+
 export interface LogDoc {
   version: 1;
   sessions: LoggedSession[];
   checkins?: CheckIn[];
+  coach?: CoachPlan | null;
 }
 
 // Week 1 of tracking started Monday 7 December 2026. Months are 0-based.
@@ -143,6 +170,16 @@ export async function saveLog(
   };
   if (etag) headers['If-Match'] = etag;
   const response = await fetch('/api/log', { method: 'PUT', headers, body: JSON.stringify(doc) });
+  return parse<{ etag: string; doc: LogDoc }>(response);
+}
+
+/** Ask the AI coach to review the saved log. The server saves its plan into the log and returns both. */
+export async function requestCoach(context: unknown, passcode: string): Promise<{ etag: string; doc: LogDoc }> {
+  const response = await fetch('/api/log', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${passcode}` },
+    body: JSON.stringify({ action: 'coach', context }),
+  });
   return parse<{ etag: string; doc: LogDoc }>(response);
 }
 

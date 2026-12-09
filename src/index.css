@@ -1782,3 +1782,126 @@ footer {
 .sore-notice {
   margin-bottom: 14px;
 }
+
+/* ---------- Coach ---------- */
+
+.coach {
+  margin-bottom: 6px;
+}
+
+.coach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.coach-head h3 {
+  font-size: 1.3rem;
+}
+
+.coach-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--blue-dark);
+}
+
+.coach-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: coach-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes coach-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-dot {
+    animation: none;
+  }
+}
+
+.coach-summary {
+  max-width: 62ch;
+}
+
+.coach-targets {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 8px;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.coach-targets li {
+  padding-left: 10px;
+  border-left: 3px solid var(--grid);
+}
+
+.coach-targets li.trend-up {
+  border-left-color: var(--blue);
+}
+
+.coach-targets li.trend-back {
+  border-left-color: var(--red);
+}
+
+.coach-why {
+  color: var(--ink-2);
+}
+
+.coach-meta {
+  margin-top: 12px;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+
+.notice-alert {
+  border-left-color: var(--red);
+  background: var(--red-tint);
+  color: var(--red);
+  font-weight: 700;
+}
+
+.tag-coach {
+  margin-left: 0;
+  margin-right: 4px;
+  background: var(--blue-tint);
+  color: var(--blue-dark);
+}
+
+.ex-target .tag-coach {
+  margin-left: 8px;
+  margin-right: 0;
+}
+
+.ex-why {
+  margin-top: 2px;
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+
+.log-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.log-step select {
+  max-width: 100%;
+}

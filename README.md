@@ -42,6 +42,14 @@ Everything lives in a few files:
 - `src/data/seedLog.ts` is week 1 (Mon 7 Dec 2026 session, Wed 9 Dec soreness). It shows until the first save, which writes it to the database.
 - `src/data/lifts.ts` sets each lift's rep range and weight jump; `src/lib/progression.ts` turns the last session into
   the next target (reps to the top of the range, then add a jump; back off a jump if something hurt) and the projection.
+- **AI coach.** After every save, the app sends the plan, each lift's rules, the rule-based targets and the last eight
+  weeks of sessions and check-ins to `POST /api/log` (`action: 'coach'`). The function calls
+  `anthropic/claude-sonnet-5.5` through Vercel AI Gateway (OIDC auth, billed to the team's AI Gateway credits, about
+  3–4 US cents a run) and saves the plan into the log as `coach`. The app applies it on top of the rules but caps it:
+  at most one weight jump above last time, one ladder step up, and `firstMax` for lifts with no history
+  (`applyCoach` in `src/lib/progression.ts`). A lift logged after the coach ran falls back to the rules until it runs
+  again. The coaching instructions are `COACH_INSTRUCTIONS` in `api/log.ts`. `GET /api/log?check=coach` checks it's
+  wired up without calling the model.
 - `npm run dev` has no API, so the log is read-only there; `vercel dev` runs the function too.
 
 ## Scripts

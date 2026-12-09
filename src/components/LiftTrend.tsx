@@ -17,7 +17,7 @@ function niceStep(range: number) {
 export function LiftTrend({ lift, history, target }: { lift: Lift; history: HistoryPoint[]; target: Target | null }) {
   const [ref, width] = useElementWidth<HTMLDivElement>(340);
   const last = history[history.length - 1];
-  const plan = projection(lift, history);
+  const plan = projection(lift, history, 8, target);
   const end = plan[plan.length - 1];
 
   const height = 176;

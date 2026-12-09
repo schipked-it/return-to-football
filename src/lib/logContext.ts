@@ -14,11 +14,16 @@ export interface LogState {
   error: string | null;
   /** Saving needs a passcode this device doesn't have yet. */
   needsPasscode: boolean;
+  /** The AI coach is reviewing the log. */
+  coaching: boolean;
+  coachError: string | null;
 }
 
 export interface LogApi extends LogState {
   /** Apply a change to the log and save it. Resolves true when it's saved. */
   save: (change: (doc: LogDoc) => LogDoc, passcode?: string) => Promise<boolean>;
+  /** Ask the AI coach to review the saved log. Runs on its own after every save. */
+  runCoach: () => Promise<void>;
   clearError: () => void;
 }
 

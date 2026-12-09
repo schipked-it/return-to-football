@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { sessions } from '../data/program';
-import { formatLoad, liftFor, loadLifts } from '../data/lifts';
+import { formatLoad, ladderFor, liftFor, loadLifts } from '../data/lifts';
 import { isoDate, parseIso, shortDate, weekNumber, type LoggedSession } from '../lib/log';
 import { useLog } from '../lib/logContext';
 import { historyFor, targetFor } from '../lib/progression';
 import { LiftTrend } from './LiftTrend';
 import { SessionLogger } from './SessionLogger';
 import { CheckInForm, RecoveryGrid } from './Soreness';
+import { CoachCard } from './CoachCard';
 
 export function Progress() {
   const log = useLog();
@@ -42,7 +43,8 @@ export function Progress() {
         Week {thisWeek} of tracking, {log.doc.sessions.length} {log.doc.sessions.length === 1 ? 'session' : 'sessions'}{' '}
         logged. Each lift builds its reps to the top of the range, then adds the smallest jump and starts again. If
         something hurt, the next target backs off a jump; if the muscles it uses are still sore, it repeats last time.
-        The dashed line is where each lift goes if every week goes to plan; real life will be lumpier.
+        After each save, an AI coach reads your notes and can adjust those targets. The dashed line is where each lift
+        goes if every week goes to plan; real life will be lumpier.
       </p>
 
       {!log.loading && !log.claimed && log.connected && (
@@ -51,6 +53,8 @@ export function Progress() {
           first save.
         </p>
       )}
+
+      <CoachCard />
 
       <h3 className="subhead">Soreness</h3>
       <p className="session-hint">
@@ -146,7 +150,11 @@ function HistoryItem({ session, onEdit }: { session: LoggedSession; onEdit: () =
   const names = (status: string) =>
     checks
       .filter((e) => e.status === status)
-      .map((e) => liftFor(e.exerciseId).name)
+      .map((e) => {
+        const ladder = ladderFor(e.exerciseId);
+        const name = liftFor(e.exerciseId).name;
+        return e.step && ladder ? `${name} (${ladder.steps[e.step - 1]})` : name;
+      })
       .join(', ');
   const skipped = session.entries.filter((e) => e.status === 'skipped' && liftFor(e.exerciseId).measure === 'load');
 
@@ -170,6 +178,9 @@ function HistoryItem({ session, onEdit }: { session: LoggedSession; onEdit: () =
           return (
             <li key={entry.exerciseId}>
               <span className="hist-name">{lift.name}</span> {sets}
+              {entry.step && ladderFor(entry.exerciseId) && (
+                <span className="tag">{ladderFor(entry.exerciseId)!.steps[entry.step - 1]}</span>
+              )}
               {entry.status === 'cut' && <span className="tag">cut short</span>}
               {entry.pain && <span className="tag tag-pain">hurt</span>}
               {entry.note && <span className="hist-note">{entry.note}</span>}

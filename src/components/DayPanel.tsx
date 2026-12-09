@@ -3,7 +3,7 @@ import { easyRun, rehabNote, sessions, shortRun, type Day, type Exercise, type S
 import { ExerciseFigure } from '../figures/ExerciseFigure';
 import { figures } from '../figures/library';
 import { formatKm, formatPercent, stepForDate } from '../lib/runRamp';
-import { formatLoad, liftFor } from '../data/lifts';
+import { describeTarget, liftFor } from '../data/lifts';
 import { useLog } from '../lib/logContext';
 import { checkInFor, listAreas, soreAreas, targetFor } from '../lib/progression';
 
@@ -197,10 +197,13 @@ function ExerciseRow({ exercise, date, checkable, done, onToggle }: RowProps) {
             <span className="ex-dose">{exercise.dose}</span>
           </div>
           {target && (
-            <p className={`ex-target trend-${target.kind}`}>
-              Next: {formatLoad(lift, target.kg)} × {target.reps}
-              {lift.perLeg ? ' a leg' : ''}
-            </p>
+            <>
+              <p className={`ex-target trend-${target.kind}`}>
+                {target.skip ? 'Coach says skip it next time' : `Next: ${describeTarget(lift, target)}`}
+                {target.coach && <span className="tag tag-coach">Coach</span>}
+              </p>
+              {target.coach && <p className="ex-why">{target.why}</p>}
+            </>
           )}
           {(exercise.cue || exercise.ladder) && (
             <p className="ex-cue">

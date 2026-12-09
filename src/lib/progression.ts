@@ -3,13 +3,14 @@
 // back off one jump instead.
 
 import { week } from '../data/program';
-import { liftFor, formatKg, type Lift } from '../data/lifts';
+import { ladderFor, liftFor, formatKg, type Lift } from '../data/lifts';
 import { addDays } from './runRamp';
 import {
   areaName,
   isoDate,
   parseIso,
   type CheckIn,
+  type CoachTarget,
   type LogDoc,
   type LogEntry,
   type LoggedSession,
@@ -32,6 +33,12 @@ export interface Target {
   sets: number;
   kind: TargetKind;
   why: string;
+  /** Set by the AI coach rather than the rules. */
+  coach?: boolean;
+  /** Ladder step to use, 1–4. */
+  step?: number;
+  /** Sit this one out next time. */
+  skip?: boolean;
 }
 
 export interface ProjectedPoint {
@@ -94,14 +101,109 @@ export function nextTarget(lift: Lift, last: LogEntry): Target | null {
   return { kg: top.kg, reps, sets, kind: 'reps', why: `Same weight. Aim for ${reps}${leg} on every set.` };
 }
 
-/** The lift's next target, from its most recent logged session. */
-export function targetFor(doc: LogDoc, liftId: string, on?: Date): Target | null {
+/** What the rules alone say: double progression, backing off for pain, holding for soreness. */
+export function ruleTargetFor(doc: LogDoc, liftId: string, on?: Date): Target | null {
   const history = historyFor(doc, liftId);
   const last = history[history.length - 1];
   if (!last) return null;
   const lift = liftFor(liftId);
   const target = nextTarget(lift, last.entry);
   return target && on ? withSoreness(target, lift, last.entry, checkInFor(doc, on)) : target;
+}
+
+/**
+ * The next target: the AI coach's if it has one for this exercise that's still
+ * current, kept within safe limits, otherwise the rules'.
+ */
+export function targetFor(doc: LogDoc, liftId: string, on?: Date): Target | null {
+  const rule = ruleTargetFor(doc, liftId, on);
+  const advice = coachTargetFor(doc, liftId);
+  if (!advice) return rule;
+  const lift = liftFor(liftId);
+  const history = historyFor(doc, liftId);
+  return applyCoach(lift, rule, advice, history[history.length - 1]?.entry ?? null, lastStepFor(doc, liftId));
+}
+
+/** The coach's advice for an exercise, unless it's been logged since the coach last ran. */
+export function coachTargetFor(doc: LogDoc, exerciseId: string): CoachTarget | null {
+  const plan = doc.coach;
+  const advice = plan?.targets.find((t) => t.exerciseId === exerciseId);
+  if (!plan || !advice) return null;
+  const seen = new Set(plan.sessionIds);
+  const loggedSince = doc.sessions.some(
+    (s) => !seen.has(s.id) && s.entries.some((e) => e.exerciseId === exerciseId && e.status !== 'skipped'),
+  );
+  return loggedSince ? null : advice;
+}
+
+/** The ladder step last logged for an exercise. */
+export function lastStepFor(doc: LogDoc, exerciseId: string): number | null {
+  for (let i = doc.sessions.length - 1; i >= 0; i -= 1) {
+    const entry = doc.sessions[i].entries.find((e) => e.exerciseId === exerciseId && e.status !== 'skipped');
+    if (entry?.step) return entry.step;
+  }
+  return null;
+}
+
+function clampStep(step: number, last: number | null): { step: number; capped: boolean } {
+  const ceiling = last ? Math.min(4, last + 1) : 2;
+  const clamped = Math.max(1, Math.min(ceiling, Math.round(step)));
+  return { step: clamped, capped: clamped !== step };
+}
+
+/**
+ * Turn the coach's advice into a target, capped so it can never add more than
+ * one weight jump over last time (or start a new lift heavier than `firstMax`).
+ */
+export function applyCoach(
+  lift: Lift,
+  rule: Target | null,
+  advice: CoachTarget,
+  last: LogEntry | null,
+  lastStep: number | null,
+): Target | null {
+  // Exercises without weights only take a ladder step or a skip from the coach.
+  if (lift.measure !== 'load' && !(advice.step && ladderFor(lift.id)) && !advice.skip) return rule;
+  const [low, high] = lift.reps ?? [8, 10];
+  const jump = lift.step ?? 2.5;
+  const top = last && last.sets.length > 0 ? topSet(last.sets) : null;
+  let capped = false;
+
+  const ceilingKg = top ? top.kg + jump : (lift.firstMax ?? 0);
+  let kg = advice.kg ?? rule?.kg ?? (lift.measure === 'load' ? null : 0);
+  if (kg === null) return rule;
+  if (kg > ceilingKg) {
+    kg = ceilingKg;
+    capped = true;
+  }
+  kg = Math.max(0, Math.round(kg / 0.25) * 0.25);
+
+  const reps = Math.max(1, Math.min(high + 2, Math.round(advice.reps ?? rule?.reps ?? low)));
+  const sets = Math.max(1, Math.min((lift.sets ?? 3) + 1, Math.round(advice.sets ?? rule?.sets ?? lift.sets ?? 3)));
+  const step = advice.step && ladderFor(lift.id) ? clampStep(advice.step, lastStep) : null;
+  const stepCapped = step?.capped ?? false;
+
+  let kind: TargetKind = 'hold';
+  if (advice.skip) kind = 'back';
+  else if (top) {
+    const fewest = Math.min(...last!.sets.filter((s) => s.kg === top.kg).map((s) => s.reps));
+    if (kg > top.kg) kind = 'up';
+    else if (kg < top.kg || (step && lastStep && step.step < lastStep)) kind = 'back';
+    else if (reps > fewest) kind = 'reps';
+  }
+
+  return {
+    kg,
+    reps,
+    sets,
+    kind,
+    why: `${advice.why}${capped ? ' (Capped at one weight jump above last time.)' : ''}${
+      stepCapped ? ' (Capped at one ladder step up.)' : ''
+    }`,
+    coach: true,
+    ...(step ? { step: step.step } : {}),
+    ...(advice.skip ? { skip: true } : {}),
+  };
 }
 
 /** The check-in for a day, or failing that the day before. */
@@ -163,10 +265,10 @@ export function nextSessionDate(sessionId: 'A' | 'B', after: Date): Date {
  * Where the lift goes if every week goes to plan: one step of double
  * progression a week (Friday's Gym A is optional, so a week is the unit).
  */
-export function projection(lift: Lift, history: HistoryPoint[], weeks = 8): ProjectedPoint[] {
+export function projection(lift: Lift, history: HistoryPoint[], weeks = 8, from?: Target | null): ProjectedPoint[] {
   const last = history[history.length - 1];
   if (!last) return [];
-  const first = nextTarget(lift, last.entry);
+  const first = from && !from.skip ? from : nextTarget(lift, last.entry);
   if (!first) return [];
   const [low, high] = lift.reps ?? [8, 10];
   const step = lift.step ?? 2.5;

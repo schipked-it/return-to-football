@@ -22,6 +22,7 @@ export const seedLog: LogDoc = {
           status: 'done',
           sets: sets(3, 10, 15),
           pain: true,
+          step: 4,
           note: 'Bulgarian, rear foot about 60 cm up, going very deep. Brutal; left groin may be tweaked.',
         },
         {

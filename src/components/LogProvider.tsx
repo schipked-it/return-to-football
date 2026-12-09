@@ -5,12 +5,14 @@ import {
   fetchLog,
   readCache,
   readPasscode,
+  requestCoach,
   saveLog,
   writeCache,
   writePasscode,
   type LogDoc,
   type RemoteState,
 } from '../lib/log';
+import { buildCoachContext } from '../lib/coach';
 import { LogContext, type LogApi, type LogState } from '../lib/logContext';
 
 function fromRemote(remote: RemoteState | null) {
@@ -26,7 +28,11 @@ export function LogProvider({ children }: { children: ReactNode }) {
     saving: false,
     error: null,
     needsPasscode: false,
+    coaching: false,
+    coachError: null,
   }));
+  // Each coach run gets a number; only the newest one may update the screen.
+  const coachRun = useRef(0);
   const latest = useRef(state);
   useEffect(() => {
     latest.current = state;
@@ -48,43 +54,72 @@ export function LogProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const save = useCallback(async (change: (doc: LogDoc) => LogDoc, passcodeInput?: string) => {
-    const passcode = passcodeInput?.trim() || readPasscode();
+  const runCoach = useCallback(async () => {
+    const passcode = readPasscode();
     if (!passcode) {
-      setState((s) => ({ ...s, needsPasscode: true, error: null }));
-      return false;
+      setState((s) => ({ ...s, needsPasscode: true }));
+      return;
     }
-    setState((s) => ({ ...s, saving: true, error: null }));
+    const run = ++coachRun.current;
+    setState((s) => ({ ...s, coaching: true, coachError: null }));
     try {
-      let { doc, etag } = latest.current;
-      let result;
-      try {
-        result = await saveLog(change(doc), passcode, etag);
-      } catch (error) {
-        if (!(error instanceof ApiError && error.status === 409)) throw error;
-        // Changed on another device: apply the same change to the fresh copy.
-        ({ doc, etag } = fromRemote(await fetchLog()));
-        result = await saveLog(change(doc), passcode, etag);
-      }
-      writePasscode(passcode);
+      const result = await requestCoach(buildCoachContext(latest.current.doc, new Date()), passcode);
+      if (run !== coachRun.current) return;
       const remote: RemoteState = { doc: result.doc, etag: result.etag, claimed: true };
       writeCache(remote);
-      setState((s) => ({ ...s, ...fromRemote(remote), connected: true, saving: false, needsPasscode: false }));
-      return true;
+      setState((s) => ({ ...s, ...fromRemote(remote), coaching: false }));
     } catch (error) {
-      const unauthorised = error instanceof ApiError && error.status === 401;
-      if (unauthorised) writePasscode(null);
+      if (run !== coachRun.current) return;
       const message =
         error instanceof ApiError && error.status !== 0
           ? error.message
-          : 'Couldn’t reach the log. Check your connection and try again.';
-      setState((s) => ({ ...s, saving: false, error: message, needsPasscode: unauthorised || s.needsPasscode }));
-      return false;
+          : 'Couldn’t reach the coach. Your targets use the standard rules for now.';
+      setState((s) => ({ ...s, coaching: false, coachError: message }));
     }
   }, []);
 
+  const save = useCallback(
+    async (change: (doc: LogDoc) => LogDoc, passcodeInput?: string) => {
+      const passcode = passcodeInput?.trim() || readPasscode();
+      if (!passcode) {
+        setState((s) => ({ ...s, needsPasscode: true, error: null }));
+        return false;
+      }
+      setState((s) => ({ ...s, saving: true, error: null }));
+      try {
+        let { doc, etag } = latest.current;
+        let result;
+        try {
+          result = await saveLog(change(doc), passcode, etag);
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 409)) throw error;
+          // Changed on another device: apply the same change to the fresh copy.
+          ({ doc, etag } = fromRemote(await fetchLog()));
+          result = await saveLog(change(doc), passcode, etag);
+        }
+        writePasscode(passcode);
+        const remote: RemoteState = { doc: result.doc, etag: result.etag, claimed: true };
+        writeCache(remote);
+        setState((s) => ({ ...s, ...fromRemote(remote), connected: true, saving: false, needsPasscode: false }));
+        latest.current = { ...latest.current, ...fromRemote(remote) };
+        void runCoach();
+        return true;
+      } catch (error) {
+        const unauthorised = error instanceof ApiError && error.status === 401;
+        if (unauthorised) writePasscode(null);
+        const message =
+          error instanceof ApiError && error.status !== 0
+            ? error.message
+            : 'Couldn’t reach the log. Check your connection and try again.';
+        setState((s) => ({ ...s, saving: false, error: message, needsPasscode: unauthorised || s.needsPasscode }));
+        return false;
+      }
+    },
+    [runCoach],
+  );
+
   const clearError = useCallback(() => setState((s) => ({ ...s, error: null })), []);
 
-  const value = useMemo<LogApi>(() => ({ ...state, save, clearError }), [state, save, clearError]);
+  const value = useMemo<LogApi>(() => ({ ...state, save, runCoach, clearError }), [state, save, runCoach, clearError]);
   return <LogContext value={value}>{children}</LogContext>;
 }

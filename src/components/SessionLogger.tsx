@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { sessions, week, type Session } from '../data/program';
-import { extras, formatKg, formatLoad, liftFor, sessionExerciseIds, type Lift } from '../data/lifts';
+import { describeTarget, extras, formatKg, ladderFor, liftFor, sessionExerciseIds, type Lift } from '../data/lifts';
 import {
   isoDate,
   newId,
@@ -12,7 +12,7 @@ import {
   type LoggedSession,
 } from '../lib/log';
 import { useLog } from '../lib/logContext';
-import { targetFor, type Target } from '../lib/progression';
+import { lastStepFor, targetFor, type Target } from '../lib/progression';
 
 interface DraftSet {
   reps: string;
@@ -24,6 +24,8 @@ interface Draft {
   sets: DraftSet[];
   pain: boolean;
   note: string;
+  /** Ladder step as typed, '' when not recorded. */
+  step: string;
 }
 
 const STATUS_LABELS: [EntryStatus, string][] = [
@@ -36,7 +38,7 @@ function defaultSessionFor(date: Date): Session['id'] {
   return week[(date.getDay() + 6) % 7].kind === 'gymB' ? 'B' : 'A';
 }
 
-function emptyDraft(lift: Lift, target: Target | null): Draft {
+function emptyDraft(lift: Lift, target: Target | null, lastStep: number | null): Draft {
   const sets: DraftSet[] =
     lift.measure === 'load'
       ? Array.from({ length: target?.sets ?? lift.sets ?? 3 }, () => ({
@@ -44,7 +46,14 @@ function emptyDraft(lift: Lift, target: Target | null): Draft {
           kg: target ? formatKg(target.kg) : lift.unit === 'kg added' ? '0' : '',
         }))
       : [];
-  return { status: 'done', sets, pain: false, note: '' };
+  const step = target?.step ?? lastStep;
+  return {
+    status: target?.skip ? 'skipped' : 'done',
+    sets,
+    pain: false,
+    note: '',
+    step: ladderFor(lift.id) && step ? String(step) : '',
+  };
 }
 
 function draftFromEntry(entry: LogEntry): Draft {
@@ -53,6 +62,7 @@ function draftFromEntry(entry: LogEntry): Draft {
     sets: entry.sets.map((s) => ({ reps: String(s.reps), kg: formatKg(s.kg) })),
     pain: entry.pain ?? false,
     note: entry.note ?? '',
+    step: entry.step ? String(entry.step) : '',
   };
 }
 
@@ -76,6 +86,7 @@ export function SessionLogger({ editing, onDone }: Props) {
   );
   const [date, setDate] = useState(() => editing?.date ?? isoDate(new Date()));
   const targetOf = (id: string) => targetFor(targetDoc, id, parseIso(date));
+  const blank = (id: string) => emptyDraft(liftFor(id), targetOf(id), lastStepFor(targetDoc, id));
   const [sessionId, setSessionId] = useState<Session['id']>(() => editing?.sessionId ?? defaultSessionFor(new Date()));
   const [note, setNote] = useState(editing?.note ?? '');
   const [passcode, setPasscode] = useState('');
@@ -88,18 +99,33 @@ export function SessionLogger({ editing, onDone }: Props) {
   );
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => {
     if (editing) return Object.fromEntries(editing.entries.map((e) => [e.exerciseId, draftFromEntry(e)]));
-    return Object.fromEntries(planIds(sessionId).map((id) => [id, emptyDraft(liftFor(id), targetOf(id))]));
+    return Object.fromEntries(planIds(sessionId).map((id) => [id, blank(id)]));
   });
 
-  const draftFor = (id: string) => drafts[id] ?? emptyDraft(liftFor(id), targetOf(id));
-  const update = (id: string, change: Partial<Draft>) =>
+  // When the coach comes back with new targets, refill every row you haven't touched yet.
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
+  const planStamp = log.doc.coach?.createdAt ?? '';
+  const [seenStamp, setSeenStamp] = useState(planStamp);
+  if (planStamp !== seenStamp) {
+    setSeenStamp(planStamp);
+    if (!editing) {
+      setDrafts((d) =>
+        Object.fromEntries(Object.entries(d).map(([id, draft]) => [id, touched.has(id) ? draft : blank(id)])),
+      );
+    }
+  }
+
+  const draftFor = (id: string) => drafts[id] ?? blank(id);
+  const update = (id: string, change: Partial<Draft>) => {
+    setTouched((t) => new Set(t).add(id));
     setDrafts((d) => ({ ...d, [id]: { ...draftFor(id), ...change } }));
+  };
 
   const switchSession = (id: Session['id']) => {
     setSessionId(id);
     setDrafts((d) => {
       const next = { ...d };
-      for (const exId of planIds(id)) next[exId] ??= emptyDraft(liftFor(exId), targetOf(exId));
+      for (const exId of planIds(id)) next[exId] ??= blank(exId);
       return next;
     });
   };
@@ -107,7 +133,7 @@ export function SessionLogger({ editing, onDone }: Props) {
   const addExtra = (id: string) => {
     if (!id || extraIds.includes(id)) return;
     setExtraIds((list) => [...list, id]);
-    setDrafts((d) => ({ ...d, [id]: d[id] ?? emptyDraft(liftFor(id), targetOf(id)) }));
+    setDrafts((d) => ({ ...d, [id]: d[id] ?? blank(id) }));
   };
 
   function buildEntries(): LogEntry[] | string {
@@ -128,6 +154,7 @@ export function SessionLogger({ editing, onDone }: Props) {
         if (entry.sets.length === 0) return `Add at least one set for ${lift.name}, or mark it skipped.`;
       }
       if (draft.pain && draft.status !== 'skipped') entry.pain = true;
+      if (ladderFor(id) && draft.step && draft.status !== 'skipped') entry.step = Number(draft.step);
       if (draft.note.trim()) entry.note = draft.note.trim();
       entries.push(entry);
     }
@@ -306,6 +333,7 @@ interface RowProps {
 }
 
 function LogRow({ lift, target, draft, onChange, onRemove }: RowProps) {
+  const ladder = ladderFor(lift.id);
   const setSet = (i: number, change: Partial<DraftSet>) =>
     onChange({ sets: draft.sets.map((s, j) => (j === i ? { ...s, ...change } : s)) });
   const last = draft.sets[draft.sets.length - 1];
@@ -328,11 +356,24 @@ function LogRow({ lift, target, draft, onChange, onRemove }: RowProps) {
         </div>
       </div>
 
-      {target && draft.status !== 'skipped' && (
+      {target && (draft.status !== 'skipped' || target.skip) && (
         <p className={`log-target trend-${target.kind}`}>
-          Target {formatLoad(lift, target.kg)} × {target.reps}
-          {lift.perLeg ? ' a leg' : ''}. {target.why}
+          {target.coach && <span className="tag tag-coach">Coach</span>} {describeTarget(lift, target)}. {target.why}
         </p>
+      )}
+
+      {ladder && draft.status !== 'skipped' && (
+        <label className="log-step">
+          <span>Ladder step</span>
+          <select value={draft.step} onChange={(e) => onChange({ step: e.target.value })}>
+            <option value="">Not recorded</option>
+            {ladder.steps.map((name, i) => (
+              <option key={name} value={String(i + 1)}>
+                {i + 1}. {name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
       {lift.measure === 'load' && draft.status !== 'skipped' && (
