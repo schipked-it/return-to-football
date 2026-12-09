@@ -1558,3 +1558,227 @@ footer {
   background: var(--red-tint);
   color: var(--red);
 }
+
+/* ---------- Soreness ---------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sore-0 {
+  background: var(--grid);
+}
+
+.sore-1 {
+  background: #f5dc9c;
+}
+
+.sore-2 {
+  background: var(--amber);
+}
+
+.sore-3 {
+  background: var(--red);
+}
+
+.recovery-wrap {
+  overflow-x: auto;
+}
+
+.recovery {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  table-layout: fixed;
+  font-size: 0.8rem;
+}
+
+.recovery thead th:first-child {
+  width: 6.6em;
+}
+
+.recovery th[scope='row'] {
+  padding-right: 4px;
+  text-align: left;
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recovery thead th {
+  padding: 0;
+  font-weight: 400;
+}
+
+.recovery thead th button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  color: var(--ink-3);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.recovery thead th button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.recovery thead th.is-today button {
+  color: var(--blue-dark);
+  font-weight: 700;
+}
+
+.recovery thead th.is-selected button {
+  background: var(--blue);
+  color: #fff;
+}
+
+.recovery td {
+  padding: 0;
+  height: 22px;
+  text-align: center;
+}
+
+.recovery .sore-cell {
+  display: block;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.recovery td.is-selected {
+  outline: 1.5px solid var(--blue);
+  outline-offset: 0;
+  border-radius: 5px;
+}
+
+.gym-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.recovery-empty {
+  font-size: 0.92rem;
+  color: var(--ink-3);
+}
+
+.sore-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-2);
+}
+
+.sore-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sore-key .sore-cell {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.checkin {
+  margin-top: 14px;
+}
+
+.checkin-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+
+.checkin-top label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.checkin-top p {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.checkin-rows {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+
+.checkin-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.checkin-area {
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.seg-sore button {
+  width: 3.7em;
+  padding-inline: 0;
+}
+
+.seg-sore button[aria-pressed='true'].sore-btn-0 {
+  background: var(--ink-3);
+  color: #fff;
+}
+
+.seg-sore button[aria-pressed='true'].sore-btn-1 {
+  background: #f5dc9c;
+  color: var(--ink);
+}
+
+.seg-sore button[aria-pressed='true'].sore-btn-2 {
+  background: var(--amber);
+  color: var(--ink);
+}
+
+.seg-sore button[aria-pressed='true'].sore-btn-3 {
+  background: var(--red);
+  color: #fff;
+}
+
+.sore-notice {
+  margin-bottom: 14px;
+}

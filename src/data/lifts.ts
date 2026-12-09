@@ -2,6 +2,7 @@
 // Ids match the exercises in program.ts; extras are lifts done on top of the plan.
 
 import { sessions, type Session } from './program';
+import type { SoreArea } from '../lib/log';
 
 /**
  * load:  weight and reps per set (pull-ups and dips log the weight added to bodyweight).
@@ -22,6 +23,8 @@ export interface Lift {
   step?: number;
   perLeg?: boolean;
   extra?: boolean;
+  /** Areas that, if still sore, mean repeating last time instead of adding. */
+  sore?: SoreArea[];
 }
 
 const load = (
@@ -33,15 +36,18 @@ const load = (
 ): Lift => ({ id, name, measure: 'load', unit, sets: 3, reps, step: 2.5, ...opts });
 
 const tracked: Lift[] = [
-  load('a-split', 'Split squat', 'kg each', [8, 10], { perLeg: true }),
-  load('a-rdl', 'Dumbbell Romanian deadlift', 'kg each', [8, 10]),
-  load('a-pullup', 'Pull-ups', 'kg added', [6, 10]),
-  load('a-incline', 'Incline press', 'kg each', [8, 10]),
-  load('b-goblet', 'Goblet box squat', 'kg', [8, 10]),
-  load('b-thrust', 'Hip thrust', 'kg', [8, 10]),
-  load('b-row', 'Seated row', 'kg', [8, 10]),
-  load('b-dips', 'Dips', 'kg added', [6, 10]),
-  load('x-cs-row', 'Chest-supported T-bar row', 'kg', [8, 10], { extra: true }),
+  load('a-split', 'Split squat', 'kg each', [8, 10], {
+    perLeg: true,
+    sore: ['quads', 'glutes', 'groin-left', 'groin-right'],
+  }),
+  load('a-rdl', 'Dumbbell Romanian deadlift', 'kg each', [8, 10], { sore: ['hamstrings', 'glutes', 'back'] }),
+  load('a-pullup', 'Pull-ups', 'kg added', [6, 10], { sore: ['upper'] }),
+  load('a-incline', 'Incline press', 'kg each', [8, 10], { sore: ['upper'] }),
+  load('b-goblet', 'Goblet box squat', 'kg', [8, 10], { sore: ['quads', 'glutes', 'groin-left', 'groin-right'] }),
+  load('b-thrust', 'Hip thrust', 'kg', [8, 10], { sore: ['glutes', 'hamstrings'] }),
+  load('b-row', 'Seated row', 'kg', [8, 10], { sore: ['upper'] }),
+  load('b-dips', 'Dips', 'kg added', [6, 10], { sore: ['upper'] }),
+  load('x-cs-row', 'Chest-supported T-bar row', 'kg', [8, 10], { extra: true, sore: ['upper', 'back'] }),
 ];
 
 const byId = new Map<string, Lift>(tracked.map((lift) => [lift.id, lift]));

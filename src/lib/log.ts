@@ -26,9 +26,43 @@ export interface LoggedSession {
   note?: string;
 }
 
+/** Body areas rated in a soreness check-in. The API keeps its own copy of these ids. */
+export const SORE_AREAS = [
+  { id: 'quads', name: 'Quads' },
+  { id: 'glutes', name: 'Glutes' },
+  { id: 'hamstrings', name: 'Hamstrings' },
+  { id: 'groin-left', name: 'Groin, left' },
+  { id: 'groin-right', name: 'Groin, right' },
+  { id: 'calves', name: 'Calves' },
+  { id: 'back', name: 'Lower back' },
+  { id: 'upper', name: 'Upper body' },
+] as const;
+
+export type SoreArea = (typeof SORE_AREAS)[number]['id'];
+
+/** 0 none, 1 mild (notice it on stairs), 2 sore (hurts to sit or stand), 3 very (changes how you walk). */
+export type SoreLevel = 0 | 1 | 2 | 3;
+
+export const SORE_LEVELS: { level: SoreLevel; name: string; hint: string }[] = [
+  { level: 0, name: 'None', hint: 'Nothing' },
+  { level: 1, name: 'Mild', hint: 'You notice it on stairs' },
+  { level: 2, name: 'Sore', hint: 'It hurts to sit down or stand up' },
+  { level: 3, name: 'Very', hint: 'It changes how you walk' },
+];
+
+export const areaName = (id: SoreArea) => SORE_AREAS.find((a) => a.id === id)?.name ?? id;
+
+/** One soreness check-in per day. Unrated areas are left out. */
+export interface CheckIn {
+  date: string;
+  soreness: Partial<Record<SoreArea, SoreLevel>>;
+  note?: string;
+}
+
 export interface LogDoc {
   version: 1;
   sessions: LoggedSession[];
+  checkins?: CheckIn[];
 }
 
 // Week 1 of tracking started Monday 7 December 2026. Months are 0-based.
@@ -40,6 +74,12 @@ export const isoDate = (date: Date) =>
 export function parseIso(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
+}
+
+export function addDaysIso(iso: string, days: number): string {
+  const date = parseIso(iso);
+  date.setDate(date.getDate() + days);
+  return isoDate(date);
 }
 
 const DAY_MS = 86_400_000;

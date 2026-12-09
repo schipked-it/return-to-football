@@ -5,7 +5,7 @@ import { figures } from '../figures/library';
 import { formatKm, formatPercent, stepForDate } from '../lib/runRamp';
 import { formatLoad, liftFor } from '../data/lifts';
 import { useLog } from '../lib/logContext';
-import { targetFor } from '../lib/progression';
+import { checkInFor, listAreas, soreAreas, targetFor } from '../lib/progression';
 
 interface Props {
   day: Day;
@@ -113,8 +113,16 @@ function useDoneList(date: Date) {
 
 function SessionList({ session, date, checkable }: { session: Session; date: Date; checkable: boolean }) {
   const [done, toggle] = useDoneList(date);
+  const { doc } = useLog();
+  const sore = soreAreas(checkInFor(doc, date));
   return (
     <div className="session">
+      {sore.length > 0 && (
+        <p className="notice sore-notice">
+          Still sore: {listAreas(sore)}. Soreness isn’t injury, but don’t add weight on top of it: lifts that use those
+          muscles repeat last time. If they’re very sore, go light or skip them and do the rest.
+        </p>
+      )}
       <p className="session-hint">
         Tap a figure to see the movement. Blue shows the main muscles working.
         {checkable && ' Tick exercises off as you go; ticks are saved on this device for today.'} Targets come from your
@@ -130,6 +138,7 @@ function SessionList({ session, date, checkable }: { session: Session; date: Dat
               <ExerciseRow
                 key={exercise.id}
                 exercise={exercise}
+                date={date}
                 checkable={checkable}
                 done={done.includes(exercise.id)}
                 onToggle={() => toggle(exercise.id)}
@@ -144,18 +153,19 @@ function SessionList({ session, date, checkable }: { session: Session; date: Dat
 
 interface RowProps {
   exercise: Exercise;
+  date: Date;
   checkable: boolean;
   done: boolean;
   onToggle: () => void;
 }
 
-function ExerciseRow({ exercise, checkable, done, onToggle }: RowProps) {
+function ExerciseRow({ exercise, date, checkable, done, onToggle }: RowProps) {
   const [open, setOpen] = useState(false);
   const demoId = useId();
   const figure = figures[exercise.id];
   const { doc } = useLog();
   const lift = liftFor(exercise.id);
-  const target = targetFor(doc, exercise.id);
+  const target = targetFor(doc, exercise.id, date);
 
   return (
     <li className={done ? 'is-done' : undefined}>

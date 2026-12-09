@@ -5,7 +5,17 @@
 import { week } from '../data/program';
 import { liftFor, formatKg, type Lift } from '../data/lifts';
 import { addDays } from './runRamp';
-import { parseIso, type LogDoc, type LogEntry, type LoggedSession, type LoggedSet } from './log';
+import {
+  areaName,
+  isoDate,
+  parseIso,
+  type CheckIn,
+  type LogDoc,
+  type LogEntry,
+  type LoggedSession,
+  type LoggedSet,
+  type SoreArea,
+} from './log';
 
 export interface HistoryPoint {
   date: Date;
@@ -85,10 +95,58 @@ export function nextTarget(lift: Lift, last: LogEntry): Target | null {
 }
 
 /** The lift's next target, from its most recent logged session. */
-export function targetFor(doc: LogDoc, liftId: string): Target | null {
+export function targetFor(doc: LogDoc, liftId: string, on?: Date): Target | null {
   const history = historyFor(doc, liftId);
   const last = history[history.length - 1];
-  return last ? nextTarget(liftFor(liftId), last.entry) : null;
+  if (!last) return null;
+  const lift = liftFor(liftId);
+  const target = nextTarget(lift, last.entry);
+  return target && on ? withSoreness(target, lift, last.entry, checkInFor(doc, on)) : target;
+}
+
+/** The check-in for a day, or failing that the day before. */
+export function checkInFor(doc: LogDoc, on: Date): CheckIn | null {
+  const checkins = doc.checkins ?? [];
+  return (
+    checkins.find((c) => c.date === isoDate(on)) ?? checkins.find((c) => c.date === isoDate(addDays(on, -1))) ?? null
+  );
+}
+
+/** Areas rated Sore or Very, worst first. */
+export function soreAreas(checkIn: CheckIn | null, within?: SoreArea[]): SoreArea[] {
+  if (!checkIn) return [];
+  return (Object.entries(checkIn.soreness) as [SoreArea, number][])
+    .filter(([area, level]) => level >= 2 && (!within || within.includes(area)))
+    .sort((a, b) => b[1] - a[1])
+    .map(([area]) => area);
+}
+
+export function listAreas(areas: SoreArea[]): string {
+  const names = areas.map((a) => areaName(a).toLowerCase());
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
+}
+
+/**
+ * Soreness isn't injury, but don't add load on top of it: if the muscles a lift
+ * uses are still Sore or Very, repeat last time instead of progressing.
+ */
+export function withSoreness(target: Target, lift: Lift, last: LogEntry, checkIn: CheckIn | null): Target {
+  if (target.kind === 'back' || target.kind === 'hold') return target;
+  const sore = soreAreas(checkIn, lift.sore);
+  if (sore.length === 0) return target;
+  const top = topSet(last.sets);
+  const fewest = Math.min(...last.sets.filter((s) => s.kg === top.kg).map((s) => s.reps));
+  const very = sore.some((area) => checkIn?.soreness[area] === 3);
+  const names = listAreas(sore);
+  return {
+    ...target,
+    kg: top.kg,
+    reps: fewest,
+    kind: 'hold',
+    why: `${names[0].toUpperCase()}${names.slice(1)} still sore. Repeat last time instead of adding.${
+      very ? ' If it’s still very sore after the warm-up, go lighter.' : ''
+    }`,
+  };
 }
 
 /** The next plan day for this session after `after` (Gym A: Mon, Fri; Gym B: Wed). */

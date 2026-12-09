@@ -1,5 +1,5 @@
-// The first logged session. It's the starting log until the first save, when it
-// goes into the database along with whatever you've added.
+// The first logged session and soreness check-in. They're the starting log until
+// the first save, when they go into the database along with whatever you've added.
 
 import type { LogDoc } from '../lib/log';
 
@@ -43,6 +43,13 @@ export const seedLog: LogDoc = {
         { exerciseId: 'a-deadbug', status: 'skipped', sets: [], note: 'Skipped for the groin.' },
         { exerciseId: 'a-sideplank', status: 'done', sets: [] },
       ],
+    },
+  ],
+  checkins: [
+    {
+      date: '2026-12-09',
+      soreness: { quads: 3, glutes: 3, hamstrings: 3 },
+      note: 'Legs still cooked from Monday, sore all around.',
     },
   ],
 };

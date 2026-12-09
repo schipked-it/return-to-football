@@ -11,7 +11,9 @@ Live: https://return-to-football.vercel.app
   ticked off (saved in `localStorage` for that date). Each exercise has a figure; tap it to watch the movement, with the
   main working muscles in blue.
 - **Progress**: a training log saved to a database. Log each gym session (pre-filled with each lift's next target),
-  see each lift's trend with a dashed projection, and edit or delete past sessions. Today's exercises in **This week**
+  see each lift's trend with a dashed projection, and edit or delete past sessions. A soreness check-in rates eight
+  areas from None to Very each day, shown as a two-week recovery grid; lifts that use a Sore or Very area repeat last
+  time instead of progressing. Today's exercises in **This week**
   show their next target too.
 - **Session order**: warm-up, legs, upper, core.
 - **Progressions**: a four-step ladder for split squats, hip thrusts, Nordics and Copenhagen planks, plus the rules for
@@ -36,7 +38,8 @@ Everything lives in a few files:
 - Anyone can read the log; saving needs the passcode, which is chosen on the first save and stored only as a scrypt
   hash in `<env>/auth.json`. Forgot it? Delete that file from the Blob store in the Vercel dashboard and save again.
 - Saves send the whole document with the last ETag, so two devices can't overwrite each other.
-- `src/data/seedLog.ts` is week 1 (Mon 7 Dec 2026). It shows until the first save, which writes it to the database.
+- Soreness areas live in `SORE_AREAS` (`src/lib/log.ts`) and again in `api/log.ts`; change both together.
+- `src/data/seedLog.ts` is week 1 (Mon 7 Dec 2026 session, Wed 9 Dec soreness). It shows until the first save, which writes it to the database.
 - `src/data/lifts.ts` sets each lift's rep range and weight jump; `src/lib/progression.ts` turns the last session into
   the next target (reps to the top of the range, then add a jump; back off a jump if something hurt) and the projection.
 - `npm run dev` has no API, so the log is read-only there; `vercel dev` runs the function too.

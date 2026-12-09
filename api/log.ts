@@ -61,6 +61,8 @@ export const blobStore: Store = {
 
 type Status = 'done' | 'cut' | 'skipped';
 const STATUSES: Status[] = ['done', 'cut', 'skipped'];
+// Keep in step with SORE_AREAS in src/lib/log.ts.
+const SORE_AREAS = ['quads', 'glutes', 'hamstrings', 'groin-left', 'groin-right', 'calves', 'back', 'upper'];
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.length <= max ? v : null);
@@ -112,7 +114,28 @@ export function sanitizeDoc(input: unknown) {
     return { id, date, sessionId: s.sessionId, entries, ...(note ? { note } : {}) };
   });
   sessions.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  return { version: 1 as const, sessions };
+
+  // Soreness check-ins: one per day, each area rated 0 (none) to 3 (very).
+  const rawCheckins = input.checkins ?? [];
+  if (!Array.isArray(rawCheckins) || rawCheckins.length > 5000) throw new Error('bad check-ins');
+  const days = new Set<string>();
+  const checkins = rawCheckins.map((c) => {
+    if (!isObj(c) || !isObj(c.soreness)) throw new Error('bad check-in');
+    const date = str(c.date, 10);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || days.has(date)) throw new Error('bad check-in date');
+    days.add(date);
+    const soreness: Record<string, number> = {};
+    for (const [area, level] of Object.entries(c.soreness)) {
+      if (!SORE_AREAS.includes(area)) throw new Error('bad area');
+      if (level !== 0 && level !== 1 && level !== 2 && level !== 3) throw new Error('bad level');
+      soreness[area] = level;
+    }
+    const note = optionalText(c.note, 500);
+    return { date, soreness, ...(note ? { note } : {}) };
+  });
+  checkins.sort((a, b) => a.date.localeCompare(b.date));
+
+  return { version: 1 as const, sessions, checkins };
 }
 
 // ---------- Passcode ----------

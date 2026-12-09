@@ -1,6 +1,6 @@
 import { formatKg, formatLoad, type Lift } from '../data/lifts';
 import { dayNumber, TRACKING_START, weekNumber } from '../lib/log';
-import { nextTarget, projection, type HistoryPoint } from '../lib/progression';
+import { projection, type HistoryPoint, type Target } from '../lib/progression';
 import { addDays, formatShortDate } from '../lib/runRamp';
 import { useElementWidth } from '../lib/useElementWidth';
 
@@ -14,10 +14,9 @@ function niceStep(range: number) {
 }
 
 /** One lift: what you've logged (solid) and where it goes if every week goes to plan (dashed). */
-export function LiftTrend({ lift, history }: { lift: Lift; history: HistoryPoint[] }) {
+export function LiftTrend({ lift, history, target }: { lift: Lift; history: HistoryPoint[]; target: Target | null }) {
   const [ref, width] = useElementWidth<HTMLDivElement>(340);
   const last = history[history.length - 1];
-  const target = nextTarget(lift, last.entry);
   const plan = projection(lift, history);
   const end = plan[plan.length - 1];
 

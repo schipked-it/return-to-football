@@ -74,12 +74,13 @@ export function SessionLogger({ editing, onDone }: Props) {
         : log.doc,
     [log.doc, editing],
   );
-  const targetOf = (id: string) => targetFor(targetDoc, id);
   const [date, setDate] = useState(() => editing?.date ?? isoDate(new Date()));
+  const targetOf = (id: string) => targetFor(targetDoc, id, parseIso(date));
   const [sessionId, setSessionId] = useState<Session['id']>(() => editing?.sessionId ?? defaultSessionFor(new Date()));
   const [note, setNote] = useState(editing?.note ?? '');
   const [passcode, setPasscode] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const planIds = (id: Session['id']) => sessionExerciseIds(sessions[id]);
   const [extraIds, setExtraIds] = useState<string[]>(() =>
@@ -152,6 +153,7 @@ export function SessionLogger({ editing, onDone }: Props) {
       (doc) => ({ ...doc, sessions: sortSessions([...doc.sessions.filter((s) => s.id !== session.id), session]) }),
       passcode,
     );
+    setFailed(!ok);
     if (ok) onDone(editing ? 'Session updated.' : 'Session saved.');
   }
 
@@ -161,6 +163,7 @@ export function SessionLogger({ editing, onDone }: Props) {
       (doc) => ({ ...doc, sessions: doc.sessions.filter((s) => s.id !== editing.id) }),
       passcode,
     );
+    setFailed(!ok);
     if (ok) onDone('Session deleted.');
   }
 
@@ -262,7 +265,7 @@ export function SessionLogger({ editing, onDone }: Props) {
         </label>
       )}
 
-      {(problem || log.error) && (
+      {(problem || (failed && log.error)) && (
         <p className="logger-error" role="alert">
           {problem ?? log.error}
         </p>

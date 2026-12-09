@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { sessions } from '../data/program';
 import { formatLoad, liftFor, loadLifts } from '../data/lifts';
-import { parseIso, shortDate, weekNumber, type LoggedSession } from '../lib/log';
+import { isoDate, parseIso, shortDate, weekNumber, type LoggedSession } from '../lib/log';
 import { useLog } from '../lib/logContext';
-import { historyFor } from '../lib/progression';
+import { historyFor, targetFor } from '../lib/progression';
 import { LiftTrend } from './LiftTrend';
 import { SessionLogger } from './SessionLogger';
+import { CheckInForm, RecoveryGrid } from './Soreness';
 
 export function Progress() {
   const log = useLog();
@@ -13,7 +14,11 @@ export function Progress() {
   const [formKey, setFormKey] = useState(0);
   const [message, setMessage] = useState('');
 
-  const [thisWeek] = useState(() => Math.max(1, weekNumber(new Date())));
+  const [today] = useState(() => new Date());
+  const thisWeek = Math.max(1, weekNumber(today));
+  const [checkDate, setCheckDate] = useState(() => isoDate(today));
+  const [checkKey, setCheckKey] = useState(0);
+  const [checkMessage, setCheckMessage] = useState('');
   const trends = loadLifts
     .map((lift) => ({ lift, history: historyFor(log.doc, lift.id) }))
     .filter((t) => t.history.length > 0);
@@ -36,15 +41,51 @@ export function Progress() {
       <p className="intro">
         Week {thisWeek} of tracking, {log.doc.sessions.length} {log.doc.sessions.length === 1 ? 'session' : 'sessions'}{' '}
         logged. Each lift builds its reps to the top of the range, then adds the smallest jump and starts again. If
-        something hurt, the next target backs off a jump. The dashed line is where each lift goes if every week goes to
-        plan; real life will be lumpier.
+        something hurt, the next target backs off a jump; if the muscles it uses are still sore, it repeats last time.
+        The dashed line is where each lift goes if every week goes to plan; real life will be lumpier.
       </p>
 
       {!log.loading && !log.claimed && log.connected && (
         <p className="notice">
-          Week 1 is filled in from Monday’s session but not saved yet. It goes into the database with your first save.
+          Monday’s session and Wednesday’s soreness are filled in but not saved yet. They go into the database with your
+          first save.
         </p>
       )}
+
+      <h3 className="subhead">Soreness</h3>
+      <p className="session-hint">
+        A quick check-in on days after training. Normal soreness peaks one to three days after a session and fades
+        evenly on both sides. A sharp spot, or one side much worse than the other, is more likely a strain: note it, and
+        flag “Something hurt” on the lifts that bother it.
+      </p>
+      <RecoveryGrid
+        doc={log.doc}
+        today={today}
+        selected={checkDate}
+        onPick={(d) => {
+          setCheckDate(d);
+          setCheckMessage('');
+        }}
+      />
+      {checkMessage && (
+        <p className="notice notice-ok" role="status">
+          {checkMessage}
+        </p>
+      )}
+      <CheckInForm
+        key={`${checkDate}-${checkKey}-${log.loading ? 'loading' : 'ready'}`}
+        date={checkDate}
+        onDate={(d) => {
+          setCheckDate(d);
+          setCheckMessage('');
+        }}
+        onSaved={(text) => {
+          setCheckKey((k) => k + 1);
+          setCheckMessage(text);
+        }}
+      />
+
+      <h3 className="subhead">Lifts</h3>
 
       {trends.length > 0 && (
         <ul className="trend-legend" aria-label="Chart key">
@@ -71,7 +112,7 @@ export function Progress() {
       )}
       <div className="trend-grid">
         {trends.map(({ lift, history }) => (
-          <LiftTrend key={lift.id} lift={lift} history={history} />
+          <LiftTrend key={lift.id} lift={lift} history={history} target={targetFor(log.doc, lift.id, today)} />
         ))}
       </div>
 
