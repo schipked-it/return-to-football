@@ -4,7 +4,7 @@
 //   PUT  /api/log  -> { doc, etag }            (needs the passcode in `Authorization: Bearer …`)
 //   POST /api/log  -> { doc, etag }            ({ action: 'coach', context }: the AI coach reviews
 //                                               the log and saves its plan into it; passcode too)
-//   GET  /api/log?check=coach                  (is the AI coach ready? doesn't call the model)
+//   GET  /api/log?check=coach                  (is the AI coach ready, and which provider? no model call)
 //
 // Writes replace the whole document and are guarded by the ETag from the last
 // read (`If-Match`), so two devices can't silently overwrite each other.
@@ -151,7 +151,11 @@ export function sanitizeDoc(input: unknown) {
 
 // ---------- AI coach ----------
 
+// With ANTHROPIC_API_KEY set, the coach calls Anthropic directly (covered by the Ultra plan's monthly API
+// credits). Without it, it goes through Vercel AI Gateway, billed to the Vercel team.
 const COACH_MODEL = 'anthropic/claude-sonnet-5.5';
+const ANTHROPIC_MODEL = 'claude-sonnet-5-5';
+const coachProvider = () => (process.env.ANTHROPIC_API_KEY ? 'anthropic' : 'vercel-ai-gateway');
 const MAX_CONTEXT_BYTES = 400_000;
 
 export interface CoachOutput {
@@ -253,9 +257,18 @@ Output:
 - summary: one to three sentences to Tom on the overall picture and what you changed.`;
 
 /** The real coach: one structured-output call through Vercel AI Gateway (OIDC auth on Vercel). */
-export function makeAiCoach(model: string | object = COACH_MODEL): Coach {
+/** The model to call: Anthropic directly when there's a key, otherwise AI Gateway's id for the same model. */
+async function defaultModel(): Promise<unknown> {
+  if (coachProvider() === 'anthropic') {
+    const { anthropic } = await import('@ai-sdk/anthropic');
+    return anthropic(ANTHROPIC_MODEL);
+  }
+  return COACH_MODEL;
+}
+
+export function makeAiCoach(pickModel: () => Promise<unknown> = defaultModel): Coach {
   return async (context) => {
-    const [{ generateText, Output }, { z }] = await Promise.all([import('ai'), import('zod')]);
+    const [{ generateText, Output }, { z }, model] = await Promise.all([import('ai'), import('zod'), pickModel()]);
     // Plain types only: ranges are checked afterwards, since not every model accepts min/max in a schema.
     const schema = z.object({
       summary: z.string(),
@@ -279,7 +292,7 @@ export function makeAiCoach(model: string | object = COACH_MODEL): Coach {
       output: Output.object({ schema }),
       maxOutputTokens: 6000,
     });
-    return { output: output as CoachOutput, model: typeof model === 'string' ? model : COACH_MODEL };
+    return { output: output as CoachOutput, model: COACH_MODEL };
   };
 }
 
@@ -391,16 +404,23 @@ export function createHandler(store: Store, coach: Coach = aiCoach) {
       result = await coach(body.context);
     } catch (error) {
       console.error('coach failed', error);
-      const message = String((error as Error)?.message ?? '');
-      const credits = /credit|insufficient|payment|402/i.test(message);
-      return json(
-        {
-          error: credits
-            ? 'The AI coach needs AI Gateway credits on your Vercel team.'
-            : 'The AI coach couldn’t answer just now. Your targets use the standard rules until it does.',
-        },
-        502,
-      );
+      const err = error as {
+        message?: string;
+        statusCode?: number;
+        lastError?: { message?: string; statusCode?: number };
+      };
+      const message = `${err?.message ?? ''} ${err?.lastError?.message ?? ''}`;
+      const status = err?.statusCode ?? err?.lastError?.statusCode;
+      const direct = coachProvider() === 'anthropic';
+      let reason = 'The AI coach couldn’t answer just now. Your targets use the standard rules until it does.';
+      if (/credit|insufficient|billing|payment/i.test(message) || status === 402) {
+        reason = direct
+          ? 'Your Claude Console organisation is out of API credits. Ultra tops them up each month, or you can add credits in the Console.'
+          : 'The AI coach needs AI Gateway credits on your Vercel team.';
+      } else if (direct && (status === 401 || status === 403)) {
+        reason = 'Anthropic didn’t accept the API key. Check ANTHROPIC_API_KEY in the project’s environment variables.';
+      }
+      return json({ error: reason }, 502);
     }
 
     // Write the plan into the latest copy of the log, retrying once if it changed underneath us.
@@ -433,9 +453,9 @@ export function createHandler(store: Store, coach: Coach = aiCoach) {
     try {
       if (request.method === 'GET' && new URL(request.url).searchParams.get('check') === 'coach') {
         // Readiness check: the AI SDK loads and the deployment has an OIDC token for AI Gateway. No model call.
-        await Promise.all([import('ai'), import('zod')]);
+        await Promise.all([import('ai'), import('zod'), import('@ai-sdk/anthropic')]);
         const oidc = Boolean(request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN);
-        return json({ sdk: true, oidc, model: COACH_MODEL });
+        return json({ sdk: true, provider: coachProvider(), oidc, model: COACH_MODEL });
       }
       if (request.method === 'GET') return await handleGet();
       if (request.method === 'PUT') return await handlePut(request);
