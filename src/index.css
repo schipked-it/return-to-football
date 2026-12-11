@@ -1905,3 +1905,97 @@ footer {
 .log-step select {
   max-width: 100%;
 }
+
+/* ---------- Runs ---------- */
+
+.run-summary {
+  max-width: 62ch;
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-form h3 {
+  margin-bottom: 12px;
+}
+
+.run-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+}
+
+.run-fields > label,
+.run-time {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.run-time {
+  grid-template-columns: auto auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.run-time legend {
+  padding: 0;
+  margin-bottom: 5px;
+}
+
+.run-unit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.run-unit input {
+  width: 4.4em;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.run-unit input::-webkit-inner-spin-button,
+.run-unit input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.run-choices {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 10px 12px;
+  margin-top: 14px;
+}
+
+.run-choice-label {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.run-list {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.run-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+}

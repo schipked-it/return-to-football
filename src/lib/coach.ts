@@ -5,6 +5,7 @@
 import { dropBack, emergency, moveUp, sessions, stopAndCheck, week } from '../data/program';
 import { extras, ladderFor, liftFor } from '../data/lifts';
 import { addDaysIso, isoDate, type LogDoc } from './log';
+import { buildRamp } from './runRamp';
 import { lastStepFor, ruleTargetFor } from './progression';
 
 export function buildCoachContext(doc: LogDoc, today: Date) {
@@ -81,5 +82,24 @@ export function buildCoachContext(doc: LogDoc, today: Date) {
         })),
       })),
     checkins: (doc.checkins ?? []).filter((c) => c.date >= checkinsSince),
+    runs: (doc.runs ?? [])
+      .filter((r) => r.date >= sessionsSince)
+      .map((r) => ({
+        date: r.date,
+        km: r.km,
+        minutes: r.seconds ? Math.round((r.seconds / 60) * 10) / 10 : undefined,
+        paceMinPerKm: r.seconds ? Math.round((r.seconds / 60 / r.km) * 100) / 100 : undefined,
+        type: r.kind,
+        effort: r.effort,
+        pain: r.pain,
+        note: r.note,
+      })),
+    // The Sunday long runs on the +10% a week build-up, from two weeks back to three ahead.
+    plannedLongRuns: buildRamp()
+      .filter((step) => {
+        const iso = isoDate(step.date);
+        return iso >= addDaysIso(todayIso, -14) && iso <= addDaysIso(todayIso, 21);
+      })
+      .map((step) => ({ date: isoDate(step.date), km: step.km })),
   };
 }

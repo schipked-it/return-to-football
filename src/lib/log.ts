@@ -85,10 +85,26 @@ export interface CoachPlan {
   sessionIds: string[];
 }
 
+export type RunKind = 'easy' | 'long' | 'short' | 'other';
+export type RunEffort = 'easy' | 'steady' | 'hard';
+
+/** One run. Time is optional; pace is worked out from it. */
+export interface RunLog {
+  id: string;
+  date: string;
+  km: number;
+  seconds?: number;
+  kind: RunKind;
+  effort?: RunEffort;
+  pain?: boolean;
+  note?: string;
+}
+
 export interface LogDoc {
   version: 1;
   sessions: LoggedSession[];
   checkins?: CheckIn[];
+  runs?: RunLog[];
   coach?: CoachPlan | null;
 }
 

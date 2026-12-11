@@ -8,6 +8,7 @@ import { LiftTrend } from './LiftTrend';
 import { SessionLogger } from './SessionLogger';
 import { CheckInForm, RecoveryGrid } from './Soreness';
 import { CoachCard } from './CoachCard';
+import { Runs } from './Runs';
 
 export function Progress() {
   const log = useLog();
@@ -88,6 +89,9 @@ export function Progress() {
           setCheckMessage(text);
         }}
       />
+
+      <h3 className="subhead">Runs</h3>
+      <Runs />
 
       <h3 className="subhead">Lifts</h3>
 

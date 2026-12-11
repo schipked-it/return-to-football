@@ -38,6 +38,9 @@ Everything lives in a few files:
 - Anyone can read the log; saving needs the passcode, which is chosen on the first save and stored only as a scrypt
   hash in `<env>/auth.json`. Forgot it? Delete that file from the Blob store in the Vercel dashboard and save again.
 - Saves send the whole document with the last ETag, so two devices can't overwrite each other.
+- **Runs.** Log each run with distance, optional time, type (easy, long, short, other) and how it felt. The Runs
+  section shows this week's total, Sunday's planned long run from the +10% build-up, and (once there's a month of
+  runs) the 10% ceiling from your longest recent run. Runs and the planned long runs go to the coach too.
 - Soreness areas live in `SORE_AREAS` (`src/lib/log.ts`) and again in `api/log.ts`; change both together.
 - `src/data/seedLog.ts` is week 1 (Mon 7 Dec 2026 session, Wed 9 Dec soreness). It shows until the first save, which writes it to the database.
 - `src/data/lifts.ts` sets each lift's rep range and weight jump; `src/lib/progression.ts` turns the last session into
