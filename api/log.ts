@@ -15,7 +15,7 @@
 // This file is self-contained on purpose: Vercel compiles functions on their
 // own, so it doesn't import from src/.
 
-import { BlobError, BlobPreconditionFailedError, get, put } from '@vercel/blob';
+import { BlobError, BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from '@vercel/blob';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const ENV = process.env.VERCEL_ENV ?? 'development';
@@ -36,10 +36,21 @@ export interface Store {
 
 export const blobStore: Store = {
   async read(path) {
+    // The ETag for If-Match comes from head(), not get(): the download can come back compressed with a weak
+    // ETag (W/"…") that put() never matches, which made every save after the first fail as a conflict.
+    // head() goes first, so if the blob changes before the download, the ETag is the stale one and the next
+    // write fails safely instead of overwriting the newer copy.
+    let meta;
+    try {
+      meta = await head(path);
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) return null;
+      throw error;
+    }
     // useCache: false reads from origin, so a save is visible on the very next load.
     const result = await get(path, { access: 'private', useCache: false });
     if (!result || result.statusCode !== 200) return null;
-    return { text: await new Response(result.stream).text(), etag: result.blob.etag };
+    return { text: await new Response(result.stream).text(), etag: meta.etag };
   },
   async write(path, text, { ifMatch, createOnly }) {
     try {
